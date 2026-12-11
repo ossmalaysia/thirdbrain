@@ -16,7 +16,7 @@ const FORMS = {
   'key-typesafe': { path: '/api/ai/key', body: f => ({ provider: 'typesafe', key: f.key.value }) },
   decision: { path: '/api/ai/decision', body: f => ({ provider: f.decisionProvider.value, model: f.decision_model.value }) },
   dream: { path: '/api/dream/settings', body: f => ({ enabled: f.enabled.checked, hour: Number(f.hour.value) }) },
-  remote: { path: '/api/remote/settings', body: f => ({ mode: f.mode.value, hostname: f.hostname.value, token: f.token.value }) },
+  remote: { path: '/api/remote/settings', body: f => ({ mode: f.mode.value, hostname: f.hostname.value, token: f.token.value, selfRegister: f.selfRegister.checked }) },
 };
 const dirty = new Set(); // forms the user has edited; polling won't overwrite them
 let status = null, pending = false, polling = false, shownNotice = '';

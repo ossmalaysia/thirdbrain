@@ -16,7 +16,9 @@ import { createSupervisor, type SupervisorOptions } from "./supervisor.ts";
 
 export type RemoteMode = "local" | "quick" | "named";
 export const REMOTE_MODES: RemoteMode[] = ["local", "quick", "named"];
-interface RemoteConfig { mode: RemoteMode; hostname: string | null }
+/** selfRegister: apps such as Claude.ai may register themselves with GBrain (OAuth dynamic client registration), so no
+ *  client ID has to be typed. Anyone who knows the address can then register, but gets nothing until the owner approves. */
+interface RemoteConfig { mode: RemoteMode; hostname: string | null; selfRegister: boolean }
 
 const QUICK_URL = /https:\/\/([a-z0-9]+(?:-[a-z0-9]+)*)\.trycloudflare\.com\b/i;
 /** A quick-tunnel URL from a cloudflared output line (its own api.trycloudflare.com host is not one). */
@@ -47,9 +49,9 @@ export function createRemoteAccess(deps: RemoteDeps) {
   const cloudflared = deps.cloudflaredExe !== undefined ? deps.cloudflaredExe
     : Bun.which("cloudflared") ?? ["C:\\Program Files (x86)\\cloudflared\\cloudflared.exe", "C:\\Program Files\\cloudflared\\cloudflared.exe"].find(p => existsSync(p)) ?? null;
   const local = `http://127.0.0.1:${deps.port}`;
-  const config = (): RemoteConfig => ({ mode: "local", hostname: null, ...readJson(configFile, {}) });
+  const config = (): RemoteConfig => ({ mode: "local", hostname: null, selfRegister: false, ...readJson(configFile, {}) });
 
-  let tunnelUrl: string | null = null, registered = false, gbrainPublicUrl: string | null | undefined = undefined;
+  let tunnelUrl: string | null = null, registered = false, gbrainPublicUrl: string | null | undefined = undefined, gbrainSelfRegister = false;
   const gbrain = make({ name: "GBrain", pidFile: join(dir, "gbrain.pid") });
   const tunnel = make({
     name: "cloudflared", pidFile: join(dir, "cloudflared.pid"),
@@ -73,11 +75,12 @@ export function createRemoteAccess(deps: RemoteDeps) {
     return token;
   };
 
-  /** (Re)starts GBrain only when its public URL must change; local agents keep working meanwhile. */
+  /** (Re)starts GBrain only when its public URL or self-registration must change; local agents keep working meanwhile. */
   function ensureGbrain(publicUrl: string | null) {
-    if (gbrainPublicUrl === publicUrl && gbrain.running()) return;
-    gbrainPublicUrl = publicUrl;
-    gbrain.run({ cmd: [gbrainExe, "serve", "--http", "--port", String(deps.port), "--surface", "verbs", ...(publicUrl ? ["--public-url", publicUrl] : [])],
+    const selfRegister = !!publicUrl && config().selfRegister === true; // never without a public address: local agents use tokens
+    if (gbrainPublicUrl === publicUrl && gbrainSelfRegister === selfRegister && gbrain.running()) return;
+    gbrainPublicUrl = publicUrl; gbrainSelfRegister = selfRegister;
+    gbrain.run({ cmd: [gbrainExe, "serve", "--http", "--port", String(deps.port), "--surface", "verbs", ...(publicUrl ? ["--public-url", publicUrl] : []), ...(selfRegister ? ["--enable-dcr"] : [])],
       env: { ...process.env, PATH: `${process.env.PATH};${join(homedir(), ".bun", "bin")}`, GBRAIN_HTTP_CORS_ORIGIN: deps.corsOrigins ?? "https://claude.ai,https://chatgpt.com",
         GBRAIN_ADMIN_BOOTSTRAP_TOKEN: adminToken() } });
   }
@@ -118,10 +121,11 @@ export function createRemoteAccess(deps: RemoteDeps) {
     pauseGbrain: () => { gbrain.stop(); },
     /** Starts GBrain again with the same public URL. */
     resumeGbrain: () => { const url = gbrainPublicUrl ?? null; gbrainPublicUrl = undefined; ensureGbrain(url); },
-    /** Saves a mode (and for named: hostname, optional new token), then applies it. */
-    configure(input: { mode: RemoteMode; hostname?: string | null; token?: string | null }) {
+    /** Saves a mode (and for named: hostname, optional new token) and self-registration (left out: unchanged), then applies it. */
+    configure(input: { mode: RemoteMode; hostname?: string | null; token?: string | null; selfRegister?: boolean }) {
       if (!REMOTE_MODES.includes(input.mode)) throw new Error("Choose Local only, Quick tunnel or Named tunnel.");
       const next: RemoteConfig = { ...config(), mode: input.mode };
+      if (input.selfRegister !== undefined) next.selfRegister = input.selfRegister;
       if (input.hostname !== undefined) {
         const host = input.hostname?.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || null;
         if (host && !validHostname(host)) throw new Error("Enter a hostname like brain.example.com.");
@@ -144,7 +148,7 @@ export function createRemoteAccess(deps: RemoteDeps) {
       const c = config(), t = tunnel.status(), g = gbrain.status();
       const url = c.mode === "quick" ? tunnelUrl : c.mode === "named" && c.hostname ? `https://${c.hostname}` : null;
       return {
-        mode: c.mode, hostname: c.hostname, tokenSaved: !!loadSecret(tokenFile), cloudflaredInstalled: !!cloudflared,
+        mode: c.mode, hostname: c.hostname, selfRegister: c.selfRegister === true, tokenSaved: !!loadSecret(tokenFile), cloudflaredInstalled: !!cloudflared,
         tunnel: c.mode === "local" ? { state: "stopped" as const, lastError: null, logTail: [] } : t,
         url, mcpUrl: url ? `${url}/mcp` : null, localMcpUrl: `${local}/mcp`,
         gbrain: { ...g, logTail: g.logTail.slice(-8), publicUrl: gbrainPublicUrl ?? null },

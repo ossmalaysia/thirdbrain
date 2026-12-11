@@ -239,7 +239,7 @@ export async function startDemo(opts: { port?: number } = {}): Promise<{ url: st
       backupAction: async () => {},
       ai,
       remote: { gbrainOrigin: "http://127.0.0.1:9", configure: () => {}, adminLoginLink: async () => "https://brain.example.com/admin",
-        status: () => ({ mode: "named", hostname: "brain.example.com", tokenSaved: true, cloudflaredInstalled: true,
+        status: () => ({ mode: "named", hostname: "brain.example.com", selfRegister: false, tokenSaved: true, cloudflaredInstalled: true,
           tunnel: { state: "running", lastError: null, logTail: ["INF Registered tunnel connection connIndex=0 protocol=quic", "INF Registered tunnel connection connIndex=1 protocol=quic"] },
           url: "https://brain.example.com", mcpUrl: "https://brain.example.com/mcp", localMcpUrl: "http://127.0.0.1:3131/mcp",
           gbrain: { state: "running", lastError: null, logTail: [], publicUrl: "https://brain.example.com" } }) },

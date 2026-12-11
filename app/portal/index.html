@@ -376,6 +376,8 @@
           <label for="tunnel-token">Tunnel token</label><input class="key" id="tunnel-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste to save or replace">
           <p class="hint">From Cloudflare: Zero Trust → Networks → Tunnels → your tunnel → install command. Stored encrypted on this computer and never shown again.</p>
         </div>
+        <div class="field"><label class="check"><input name="selfRegister" type="checkbox"> Let apps register themselves</label>
+          <p class="hint">Claude.ai and ChatGPT then connect without a client ID. Anyone who knows your address can ask, but nothing is readable until you approve the app in GBrain admin: approve only a connection you just started. Used only with a tunnel.</p></div>
         <div class="row"><span class="muted small">Applies immediately.</span><button class="btn" type="submit" data-action="remoteSave" disabled>Apply</button></div>
       </form>
       <section class="panel card" aria-labelledby="devices-title">

@@ -150,3 +150,10 @@ test("ChatGPT rate limit (HTTP 429) is a wait with a calm note, not an error; ot
   const broken = of("ChatGPT request failed (HTTP 500)");
   expect(broken).toMatchObject({ pill: { text: "Error", tone: "error" }, error: "ChatGPT request failed (HTTP 500)", wait: "" });
 });
+
+test("remote access form shows whether apps may register themselves; an older server means off", () => {
+  const remote = { mode: "named", hostname: "brain.example.com", selfRegister: true, tunnel: { state: "running" }, gbrain: { state: "running" } };
+  const form = (r: unknown) => (viewModel({ ...structuredClone(base), remote: r } as any) as any).forms.remote;
+  expect(form(remote).selfRegister).toBe(true);
+  expect(form({ ...remote, selfRegister: undefined }).selfRegister).toBe(false);
+});

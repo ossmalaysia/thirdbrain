@@ -3,6 +3,12 @@
 All notable changes to Third Brain. Versions follow [semantic versioning](https://semver.org/). The app version is
 `version` in `app/package.json`; the desktop app (`desktop/package.json`) keeps the same number.
 
+## 0.1.10 - 2026-12-11
+
+- **Remote access:** new setting **Let apps register themselves** (off by default). Claude.ai and ChatGPT then connect
+  with only the address, without a client ID typed by hand. Every new app still needs your approval in GBrain admin,
+  where you also choose the source it may read. Applies only while a tunnel is on.
+
 ## 0.1.9 - 2026-11-14
 
 - **EzyChat and WhatsApp:** their notes now reach the brain. The sync wrote them but never committed or indexed
