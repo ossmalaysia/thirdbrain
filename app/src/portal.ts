@@ -602,7 +602,8 @@ export function createPortal(port = portalPort(), services: PortalDeps = deps) {
         if (Number(req.headers.get("content-length") ?? 0) > 8192) return json({ error: "Request too large" }, 413);
         const body = await req.json().catch(() => ({}));
         try {
-          services.remote.configure({ mode: body.mode, hostname: typeof body.hostname === "string" ? body.hostname : undefined, token: typeof body.token === "string" && body.token ? body.token : null });
+          services.remote.configure({ mode: body.mode, hostname: typeof body.hostname === "string" ? body.hostname : undefined, token: typeof body.token === "string" && body.token ? body.token : null,
+            selfRegister: typeof body.selfRegister === "boolean" ? body.selfRegister : undefined });
         } catch (e) { return json({ error: e instanceof Error ? e.message : "Remote access could not be changed." }, 400); }
         return json({ message: body.mode === "local" ? "Remote access is off. GBrain answers on this laptop only."
           : body.mode === "quick" ? "Starting a quick tunnel. Its address appears here in a few seconds; it changes each time the tunnel restarts."

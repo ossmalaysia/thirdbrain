@@ -256,6 +256,10 @@ Who can reach your brain. Claude Code and Codex on the laptop always can; Claude
 - **Named tunnel**: your own hostname (for example `brain.example.com`) with a Cloudflare tunnel token.
 - **Copy address** gives the MCP address to paste into Claude.ai or ChatGPT. **Sign in to GBrain admin** lets you
   approve those connections.
+- **Let apps register themselves** (off by default): Claude.ai and ChatGPT connect without a client ID. When you approve
+  a new app the first time, choose the source it may read (your vault's source; a new app starts on `default`). An app
+  can ask for read and write at most. Anyone who knows the address can ask, so approve only a connection you just
+  started. Off: register a client in GBrain admin (**Agents**, **+ OAuth Client**) and enter its ID in the app.
 - **Other devices**: **Create sign-in link** signs in a phone or another computer for 30 days. Over the tunnel only
   everyday actions work (sync, pause, back up); settings and sign-ins stay on the laptop.
 

@@ -385,7 +385,7 @@ function remoteModel(r, pending) {
       signOutDevices: { label: 'Sign out all devices', disabled: busy || !r?.devices },
       remoteCopy: { label: 'Copy address', disabled: !r?.mcpUrl || mode === 'local' },
     },
-    form: { mode, hostname: r?.hostname ?? '', token: '' },
+    form: { mode, hostname: r?.hostname ?? '', token: '', selfRegister: r?.selfRegister === true },
     url: mode === 'local' ? null : r?.mcpUrl ?? null,
   };
 }

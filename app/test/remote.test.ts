@@ -72,3 +72,37 @@ test("tunnel modes explain a missing cloudflared instead of failing silently", (
   h.remote.start();
   expect(() => h.remote.configure({ mode: "quick" })).toThrow("winget install Cloudflare.cloudflared");
 });
+
+test("self-registration is off by default, opt-in, and only ever on a public address", () => {
+  const h = harness(), flag = () => h.gbrainRuns().at(-1)!.cmd.includes("--enable-dcr");
+  h.remote.start();
+  h.remote.configure({ mode: "named", hostname: "brain.example.com", token: "eyJh" + "A".repeat(120) });
+  expect(flag()).toBe(false); expect(h.remote.status().selfRegister).toBe(false);
+
+  const before = h.gbrainRuns().length;
+  h.remote.configure({ mode: "named", selfRegister: true }); // same address: GBrain still restarts, the flag is fixed at startup
+  expect(h.gbrainRuns()).toHaveLength(before + 1);
+  expect(flag()).toBe(true); expect(h.remote.status().selfRegister).toBe(true);
+  expect(h.gbrainRuns().at(-1)!.cmd).not.toContain("--enable-dcr-insecure"); // would skip the owner's approval
+
+  h.remote.configure({ mode: "named" }); // not mentioned: kept, and nothing to restart
+  expect(h.remote.status().selfRegister).toBe(true); expect(h.gbrainRuns()).toHaveLength(before + 1);
+  h.remote.pauseGbrain(); h.remote.resumeGbrain(); // Dream stops and starts GBrain every night
+  expect(flag()).toBe(true);
+
+  h.remote.configure({ mode: "local" });
+  expect(flag()).toBe(false);
+  h.remote.configure({ mode: "named", selfRegister: false });
+  expect(flag()).toBe(false); expect(h.remote.status().selfRegister).toBe(false);
+});
+
+test("self-registration survives a portal restart", () => {
+  const h = harness();
+  h.remote.configure({ mode: "quick", selfRegister: true });
+  const cmds: string[][] = [];
+  const again = createRemoteAccess({ port: 3131, dir: h.dir, gbrainExe: "gbrain.exe", cloudflaredExe: "cloudflared.exe",
+    makeSupervisor: o => ({ run: (l: Launch) => { if (o.name === "GBrain") cmds.push(l.cmd); else o.onLine?.("https://quiet-river-moon.trycloudflare.com"); }, stop: () => {}, clearOrphan: () => {},
+      markReady: () => {}, status: () => ({ state: "running", lastError: null, logTail: [] }), running: () => cmds.length > 0 }) as never });
+  again.start(); again.stop();
+  expect(cmds.at(-1)).toContain("--enable-dcr");
+});
