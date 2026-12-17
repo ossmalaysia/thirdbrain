@@ -7,15 +7,21 @@ import { STATE_DIR } from "../state.ts";
 import { atomicJson, readJson } from "../../docker/scheduler.mjs";
 import { browserAlive, findBrowser, launchArgs, setWindowState } from "./cdp.ts";
 import { hideBrowserWindows, showBrowserWindows } from "./window.ts";
-import { accountEmail, browserApi, signedIn, CLAUDE_ORIGIN } from "./session.ts";
+import { accountEmail, browserApi, chatOrgNames, signedIn, CLAUDE_ORIGIN } from "./session.ts";
 import { killTree } from "../remote/supervisor.ts";
 
 export const CLAUDE_BROWSER_FILE = join(STATE_DIR, "claude-browser.json");
 export const CLAUDE_PROFILE_DIR = join(STATE_DIR, "claude-browser");
 export const DEFAULT_PORT = 9333;
 const SIGNIN_TIMEOUT_MS = 10 * 60_000;
+export const ORGS_REFRESH_MS = 3600_000;
 
-export interface ClaudeBrowserState { connected: boolean; port: number; email: string | null; pid?: number; connectedAt?: string; hiddenWindows?: string[] }
+export interface ClaudeBrowserState { connected: boolean; port: number; email: string | null; pid?: number; connectedAt?: string; hiddenWindows?: string[];
+  /** Names of the organisations whose chats this login syncs (one login can see several), and when they were read. */
+  orgs?: string[]; orgsAt?: string }
+/** The keep-alive reads the organisation names again at most once an hour (they seldom change). */
+export const orgsDue = (s: Pick<ClaudeBrowserState, "orgs" | "orgsAt">, now = Date.now()) =>
+  !s.orgs || !(now - Date.parse(s.orgsAt ?? "") < ORGS_REFRESH_MS);
 export const readClaudeBrowser = (file = CLAUDE_BROWSER_FILE): ClaudeBrowserState =>
   ({ connected: false, port: DEFAULT_PORT, email: null, ...readJson(file, {}) });
 
@@ -30,6 +36,11 @@ export function createClaudeConnector(opts: { file?: string; profileDir?: string
     const handles = await hideBrowserWindows(readClaudeBrowser(file).pid);
     if (handles.length) save({ hiddenWindows: [...new Set([...(readClaudeBrowser(file).hiddenWindows ?? []), ...handles])] });
     hiddenThisRun = true;
+  };
+  /** Saves the organisation names; an error keeps the last list. */
+  const readOrgs = async (port: number) => {
+    const orgs = await chatOrgNames(browserApi(port));
+    if (orgs) save({ orgs, orgsAt: new Date().toISOString() });
   };
 
   /** Starts the browser on the claude.ai tab unless it is already answering on the port. */
@@ -47,7 +58,7 @@ export function createClaudeConnector(opts: { file?: string; profileDir?: string
   return {
     status: () => {
       const s = readClaudeBrowser(file);
-      return { connected: s.connected, email: s.email, signingIn, lastError, browserFound: !!exe };
+      return { connected: s.connected, email: s.email, orgs: s.connected ? s.orgs ?? [] : [], signingIn, lastError, browserFound: !!exe };
     },
 
     /** Opens the window for sign-in and waits (in the background) until claude.ai reports an organisation. */
@@ -63,6 +74,7 @@ export function createClaudeConnector(opts: { file?: string; profileDir?: string
           while (Date.now() < deadline) {
             if (await signedIn(api)) {
               save({ connected: true, email: await accountEmail(api), connectedAt: new Date().toISOString() });
+              await readOrgs(port);
               await tuckAway(port);
               return;
             }
@@ -78,7 +90,7 @@ export function createClaudeConnector(opts: { file?: string; profileDir?: string
     disconnect(forget = false): void {
       const s = readClaudeBrowser(file);
       if (s.pid) killTree(s.pid);
-      save({ connected: false, email: null, pid: undefined, hiddenWindows: [] });
+      save({ connected: false, email: null, pid: undefined, hiddenWindows: [], orgs: undefined, orgsAt: undefined });
       if (forget) setTimeout(() => rmSync(profileDir, { recursive: true, force: true }), 1500);
     },
 
@@ -90,6 +102,7 @@ export function createClaudeConnector(opts: { file?: string; profileDir?: string
           const { port } = readClaudeBrowser(file);
           if (await browserAlive(port)) {
             if (!hiddenThisRun) await tuckAway(port); // windows left visible by an earlier portal version
+            if (orgsDue(readClaudeBrowser(file))) await readOrgs(port);
             return;
           }
           await ensureBrowser();

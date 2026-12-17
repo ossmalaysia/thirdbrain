@@ -157,3 +157,14 @@ test("remote access form shows whether apps may register themselves; an older se
   expect(form(remote).selfRegister).toBe(true);
   expect(form({ ...remote, selfRegister: undefined }).selfRegister).toBe(false);
 });
+
+test("Claude.ai: each account card and row names the organisations its login syncs", () => {
+  const s = { ...structuredClone(base), lastRun: { feedErrors: {} }, claude: { connected: true, browserFound: true },
+    claudeAccounts: [{ id: "personal", feed: "ai:claude", connected: true, email: "me@example.com", orgs: ["Example Studio", "Another Team"] },
+      { id: "work", feed: "ai:claude:work", connected: false, email: "me@work.example", orgs: ["Stale"] }] };
+  const claude = connectorsModel(s as any).find((c: any) => c.id === "claude");
+  expect(claude.accounts.map((a: any) => a.orgLine)).toEqual(["Example Studio · Another Team", ""]); // signed out: no list
+  expect(connectorCards([claude]).map((c: any) => [c.ident, c.orgLine])).toEqual([["me@example.com", "Example Studio · Another Team"], ["me@work.example", ""]]);
+  const older = { ...s, claudeAccounts: [{ id: "personal", feed: "ai:claude", connected: true, email: "me@example.com" }] }; // older portal: no orgs field
+  expect(connectorsModel(older as any).find((c: any) => c.id === "claude").accounts[0].orgLine).toBe("");
+});

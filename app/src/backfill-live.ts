@@ -5,7 +5,7 @@ import { PAGE as CLAUDE_PAGE, type ChatRow } from "./adapters/claude-web.ts";
 import { createChatGptAuth } from "./chatgpt-auth.ts";
 import { listAccounts } from "./claude-web/accounts.ts";
 import { readClaudeBrowser } from "./claude-web/connector.ts";
-import { browserApi, type ClaudeApi } from "./claude-web/session.ts";
+import { browserApi, chatOrgs, type ClaudeApi, type ClaudeOrg } from "./claude-web/session.ts";
 import { loadState } from "./state.ts";
 import { GMAIL_FEED, openGmail } from "./adapters/gmail-imap.ts";
 import { loadGmail, sampleGmail } from "./gmail.ts";
@@ -29,8 +29,7 @@ export const sampleChatGpt = (api: ChatGptApi, stopBefore: string, maxPages = 2)
 
 /** Claude.ai: chat organisations, newest first, at most `maxPages` list pages in total. */
 export async function sampleClaude(api: ClaudeApi, stopBefore: string, maxPages = 20): Promise<{ updated: string[]; complete: boolean }> {
-  const orgs = (await api.get<{ uuid?: string; capabilities?: string[] }[]>("/api/organizations"))
-    .filter(o => o.uuid && (!o.capabilities || o.capabilities.includes("chat")));
+  const orgs = chatOrgs(await api.get<ClaudeOrg[]>("/api/organizations"));
   const per = Math.max(1, Math.floor(maxPages / Math.max(1, orgs.length)));
   const updated: string[] = [];
   let complete = true;

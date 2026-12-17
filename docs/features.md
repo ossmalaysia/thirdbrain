@@ -136,7 +136,9 @@ Every connector has a page with what it reads, its facts and its own controls.
   history window (1 month by default) and **Sync every**. When EzyChat refuses the token (the app was removed in
   EzyChat), the page shows **Reconnect**.
 - **Claude.ai** lists each account with its own window and schedule; **Add another account** signs in a second
-  login (for example personal and work).
+  login (for example personal and work). Each account also names its organizations: one login can belong to several
+  (for example two team plans on the same email), and the sync reads the chats of each one, so a second organization
+  needs no second sign-in. Console-only (API) organizations have no chats and are not listed.
 
 ## Add connector
 

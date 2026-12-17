@@ -3,8 +3,9 @@ import { branch, chatDocuments, chatItems, enrichChatThread, messageText, pullCl
 import { renderThreadNote } from "../src/core/render.ts";
 import { buildPrompt } from "../src/core/extract.ts";
 import type { Knowledge, Thread } from "../src/types.ts";
-import { browserApi, claudeUrl, ClaudeAuthError, ClaudeBlockedError, ClaudeTimeoutError, FETCH_IN_TAB, signedIn } from "../src/claude-web/session.ts";
+import { browserApi, claudeUrl, ClaudeAuthError, ClaudeBlockedError, ClaudeTimeoutError, FETCH_IN_TAB, chatOrgNames, chatOrgs, signedIn } from "../src/claude-web/session.ts";
 import { findBrowser, launchArgs, onOrigin, pickTab, tabError } from "../src/claude-web/cdp.ts";
+import { orgsDue, ORGS_REFRESH_MS } from "../src/claude-web/connector.ts";
 
 const ME = { name: "Aisyah Rahman", email: "aisyah@example.com" };
 const msg = (uuid: string, parent: string | undefined, sender: string, text: string, at = "2026-10-15T10:00:00Z", index = 0) =>
@@ -270,4 +271,26 @@ test("claude.ai tab: exact origin, look-alike hosts are not it", () => {
   expect(pickTab([page("a", "https://claude.ai.evil.com/")], "https://claude.ai")).toBeUndefined();
   expect(pickTab([page("a", "https://login.microsoftonline.com/x"), page("b", "https://claude.ai/")], "https://claude.ai")?.id).toBe("b");
   expect(pickTab([{ id: "w", type: "service_worker", url: "https://claude.ai/sw.js" }], "https://claude.ai")).toBeUndefined();
+});
+
+test("organisations: the card lists the chat organisations the sync reads, by name", async () => {
+  const orgs = [
+    { uuid: "a", name: "Example Studio", capabilities: ["chat", "raven"] },
+    { uuid: "b", name: "Example Studio API", capabilities: ["api"] }, // Console only: no chats, never read
+    { uuid: "c", name: "Another Team", capabilities: ["chat"] },
+    { uuid: "d", name: "Parent", capabilities: ["parent_org"] },
+    { uuid: "e", name: "Old plan" }, // no capabilities listed: read, as before
+    { name: "No id", capabilities: ["chat"] },
+  ];
+  expect(chatOrgs(orgs).map(o => o.uuid)).toEqual(["a", "c", "e"]);
+  expect(chatOrgs(null as never)).toEqual([]);
+  const api = (r: object) => browserApi(9333, async () => r as never);
+  expect(await chatOrgNames(api({ status: 200, body: JSON.stringify(orgs) }))).toEqual(["Another Team", "Example Studio", "Old plan"]);
+  expect(await chatOrgNames(api({ status: 401, body: "{}" }))).toBeNull(); // unknown now: the card keeps the last list
+  // Read again at most once an hour.
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  expect(orgsDue({}, now)).toBe(true);
+  expect(orgsDue({ orgs: [], orgsAt: new Date(now - 60_000).toISOString() }, now)).toBe(false);
+  expect(orgsDue({ orgs: ["x"], orgsAt: new Date(now - ORGS_REFRESH_MS - 1).toISOString() }, now)).toBe(true);
+  expect(orgsDue({ orgs: ["x"], orgsAt: "garbage" }, now)).toBe(true);
 });
