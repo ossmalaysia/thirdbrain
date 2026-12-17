@@ -199,7 +199,10 @@ export function claudeRows(s) {
     // Shown by login email only: a name like "Personal" means nothing to someone else using this portal.
     const email = a.email ?? (a.signingIn ? 'Waiting for sign-in' : 'Not signed in');
     const key = `claude:${a.id}`, minutes = intervalFor(s, key);
+    // One login can see several organisations; the sync reads the chats of each one.
+    const orgs = a.connected && Array.isArray(a.orgs) ? a.orgs : [];
     return { id: a.id, label: email, email, connected: !!a.connected, signingIn: !!a.signingIn,
+      orgs, orgLine: orgs.join(' · '),
       error: error ? firstLine(error) : '', window: windowOf(s, a.feed),
       schedule: { key, minutes, label: intervalLabel(minutes), last: s.feedSchedule?.lastPulledAt?.[key] ?? null },
       pill: a.signingIn ? pill('Signing in', 'active') : a.connected ? error ? pill('Error', 'error') : pill('Connected', 'ok') : pill('Signed out', 'warn') };
@@ -355,7 +358,7 @@ export function catalogModel(s) {
 /** Overview cards: one per connector, except Claude.ai, which gets one card per account (each its own login and status). */
 export function connectorCards(list) {
   return list.flatMap(c => c.id !== 'claude' || !c.accounts?.length ? [c] : c.accounts.map(a => ({
-    ...c, key: `claude-${a.id}`, name: 'Claude.ai', account: a.email, ident: a.email, pill: a.pill, error: a.error, stat: null,
+    ...c, key: `claude-${a.id}`, name: 'Claude.ai', account: a.email, ident: a.email, orgLine: a.orgLine, pill: a.pill, error: a.error, stat: null,
     primary: !a.connected && !a.signingIn ? 'claudeConnect' : null, primaryAccount: a.id })));
 }
 

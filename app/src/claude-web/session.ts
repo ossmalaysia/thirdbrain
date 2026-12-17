@@ -60,6 +60,20 @@ export async function signedIn(api: ClaudeApi): Promise<boolean> {
   catch { return false; }
 }
 
+export interface ClaudeOrg { uuid?: string; name?: string; capabilities?: string[] }
+/** The organisations whose chats the sync reads. API-only organisations (Console accounts) have no chats and
+ *  answer 403, which would read as "signed out". */
+export const chatOrgs = <T extends ClaudeOrg>(orgs: T[]): T[] =>
+  (Array.isArray(orgs) ? orgs : []).filter(o => o?.uuid && (!o.capabilities || o.capabilities.includes("chat")));
+
+/** Names of the chat organisations, for the portal's account card (no message content). null: not known now. */
+export async function chatOrgNames(api: ClaudeApi): Promise<string[] | null> {
+  try {
+    const names = chatOrgs(await api.get<ClaudeOrg[]>("/api/organizations")).map(o => String(o.name ?? "").trim().slice(0, 80)).filter(Boolean);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  } catch { return null; }
+}
+
 /** Account email for the portal's status line (no message content). */
 export async function accountEmail(api: ClaudeApi): Promise<string | null> {
   try { const a = await api.get<any>("/api/account"); return a?.email_address ?? a?.account?.email_address ?? a?.email ?? null; }

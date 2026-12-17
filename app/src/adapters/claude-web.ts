@@ -3,7 +3,7 @@
 // (claude-sync skips unchanged chats the same way). The pipeline's id + fingerprint dedupe means only
 // new messages of a changed chat reach the AI.
 import type { Item, Person, Thread } from "../types.ts";
-import { ClaudeTimeoutError, type ClaudeApi } from "../claude-web/session.ts";
+import { chatOrgs, ClaudeTimeoutError, type ClaudeApi, type ClaudeOrg } from "../claude-web/session.ts";
 import { textAttachment, type AttachmentInfo } from "../core/attachments.ts";
 
 export const AI_FEED = "ai:claude";
@@ -121,8 +121,7 @@ export async function enrichChatThread(api: ClaudeApi, thread: Thread): Promise<
   const first = thread.items[0];
   if (first?.source !== "ai-chat") return;
   const conv = first.threadId.replace(/^ai-claude:/, "");
-  const orgs = (await api.get<{ uuid?: string; capabilities?: string[] }[]>("/api/organizations"))
-    .filter(o => o.uuid && (!o.capabilities || o.capabilities.includes("chat")));
+  const orgs = chatOrgs(await api.get<ClaudeOrg[]>("/api/organizations"));
   for (const org of orgs) {
     const detail = await chatDetail(api, org.uuid!, conv).catch(() => null);
     if (!detail?.chat_messages) continue;
@@ -136,11 +135,10 @@ export async function enrichChatThread(api: ClaudeApi, thread: Thread): Promise<
 export async function pullClaudeChats(api: ClaudeApi, cursor: string | undefined, sinceIso: string, me: Person, maxChats = MAX_CHATS_PER_RUN, account?: Item["account"]): Promise<{ items: Item[]; next: string }> {
   let marks: Record<string, string> = {};
   try { marks = cursor ? JSON.parse(cursor) : {}; } catch { marks = {}; }
-  const orgs = await api.get<{ uuid?: string; capabilities?: string[] }[]>("/api/organizations");
+  const orgs = chatOrgs(await api.get<ClaudeOrg[]>("/api/organizations"));
   const items: Item[] = [];
   let budget = maxChats;
-  // API-only organisations (Console accounts) have no chats and answer 403, which reads as "signed out".
-  for (const org of orgs.filter(o => o.uuid && (!o.capabilities || o.capabilities.includes("chat")))) {
+  for (const org of orgs) {
     const since = marks[org.uuid!] && marks[org.uuid!] > sinceIso ? marks[org.uuid!] : sinceIso;
     const changed: ChatRow[] = [];
     let done = false;

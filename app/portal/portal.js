@@ -116,7 +116,8 @@ const LAPTOP_ONLY = new Set(['claudeConnect', 'claudeDisconnect', 'gmailAdd', 'g
 function connectorCard(c) {
   return el('li', { className: 'panel conn-card' },
     el('div', { className: 'conn-top' }, mark(el('span', { className: 'source-icon', ariaHidden: 'true' }), c), pill(c.pill)),
-    el('div', { className: 'conn-name' }, el('h2', {}, el('a', { href: c.href, title: c.desc }, c.name)), el('p', { className: 'conn-ident small' }, c.ident)),
+    el('div', { className: 'conn-name' }, el('h2', {}, el('a', { href: c.href, title: c.desc }, c.name)), el('p', { className: 'conn-ident small' }, c.ident),
+      c.orgLine ? el('p', { className: 'conn-orgs muted small', title: 'Organizations whose chats are synced' }, c.orgLine) : ''),
     el('div', { className: 'conn-foot' },
       c.stat ? el('p', { className: 'conn-stat' }, el('strong', {}, c.stat[0]), ` ${c.stat[1]}`) : el('p', { className: 'conn-stat' }, c.footNote ?? ''),
       el('span', { className: 'muted small' }, c.line)),
@@ -152,6 +153,7 @@ function renderConnectorDetail(c) {
   if (c.accounts) {
     $('#claude-accounts').replaceChildren(...(c.accounts.length ? c.accounts.map(a => el('li', { className: 'list-row' },
       el('div', { className: 'list-main' }, el('strong', {}, a.email), ' ', pill(a.pill), a.error ? el('p', { className: 'conn-error small' }, a.error) : '',
+        a.orgLine ? el('p', { className: 'muted small' }, `Organizations: ${a.orgLine}`) : '',
         a.window ? el('p', { className: 'muted small' }, `History window: ${a.window.label} `, windowButton(a.window)) : '',
         a.schedule ? el('div', { className: 'actions muted small' }, 'Sync every', ...scheduleControl(a.schedule, a.email)) : ''),
       el('div', { className: 'list-actions' },

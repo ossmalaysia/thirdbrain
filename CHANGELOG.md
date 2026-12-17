@@ -3,6 +3,12 @@
 All notable changes to Third Brain. Versions follow [semantic versioning](https://semver.org/). The app version is
 `version` in `app/package.json`; the desktop app (`desktop/package.json`) keeps the same number.
 
+## 0.1.11 - 2026-12-17
+
+- **Claude.ai:** each account card and the **Accounts** list now name the organizations that the login syncs. One
+  login can belong to several organizations; all of them were already synced, but the page showed only the email,
+  so a second organization looked missing.
+
 ## 0.1.10 - 2026-12-11
 
 - **Remote access:** new setting **Let apps register themselves** (off by default). Claude.ai and ChatGPT then connect
